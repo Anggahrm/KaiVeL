@@ -16,12 +16,13 @@ export default function BookmarkButton({ mangaId, title, cover }: BookmarkButton
   const supabase = createClient()
 
   useEffect(() => {
+    if (!supabase) { setLoading(false); return }
     async function init() {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await supabase!.auth.getUser()
       setUser(user)
       if (!user) { setLoading(false); return }
 
-      const { data } = await supabase
+      const { data } = await supabase!
         .from('bookmarks')
         .select('id')
         .eq('user_id', user.id)
@@ -35,6 +36,7 @@ export default function BookmarkButton({ mangaId, title, cover }: BookmarkButton
   }, [mangaId])
 
   async function toggle() {
+    if (!supabase) { window.location.href = '/auth/login'; return }
     if (!user) {
       window.location.href = '/auth/login'
       return

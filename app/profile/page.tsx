@@ -13,6 +13,7 @@ function getAvatarColor(userId: string) {
 
 export default async function ProfilePage() {
   const supabase = await createClient()
+  if (!supabase) redirect('/auth/login')
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/auth/login')
 

@@ -50,6 +50,7 @@ export default function ProfileHeader({
     reader.onload = (ev) => setAvatarPreview(ev.target?.result as string)
     reader.readAsDataURL(file)
 
+    if (!supabase) { setError('Supabase belum dikonfigurasi.'); return }
     setUploadingAvatar(true)
     setError('')
     try {
@@ -97,6 +98,7 @@ export default function ProfileHeader({
     if (val.length > 20) { setError('Username maksimal 20 karakter'); return }
     if (!/^[a-zA-Z0-9_]+$/.test(val)) { setError('Hanya huruf, angka, dan underscore'); return }
 
+    if (!supabase) { setError('Supabase belum dikonfigurasi.'); return }
     setSaving(true); setError('')
     const { error: err } = await supabase.from('profiles').upsert({
       user_id: userId, username: val, bio, updated_at: new Date().toISOString()
@@ -111,6 +113,7 @@ export default function ProfileHeader({
   // ── Bio ─────────────────────────────────────
   async function saveBio() {
     const val = bioInput.trim()
+    if (!supabase) { setError('Supabase belum dikonfigurasi.'); return }
     setSaving(true); setError('')
     const { error: err } = await supabase.from('profiles').upsert({
       user_id: userId, username, bio: val, updated_at: new Date().toISOString()
@@ -123,6 +126,7 @@ export default function ProfileHeader({
   }
 
   function handleLogout() {
+    if (!supabase) { window.location.href = '/'; return }
     supabase.auth.signOut().then(() => { window.location.href = '/' })
   }
 

@@ -60,6 +60,7 @@ export default function ChatPage() {
 
   // Auth + fetch username & avatar dari profiles
   useEffect(() => {
+    if (!supabase) return
     supabase.auth.getUser().then(async ({ data }) => {
       const u = data.user
       setUser(u)
@@ -94,6 +95,7 @@ export default function ChatPage() {
 
   // Fetch messages
   const fetchMessages = useCallback(async () => {
+    if (!supabase) return
     const { data, error } = await supabase
       .from('global_chat')
       .select('*')
@@ -123,7 +125,9 @@ export default function ChatPage() {
 
   // Realtime subscription
   useEffect(() => {
-    const channel = supabase
+    if (!supabase) return
+    const sb = supabase
+    const channel = sb
       .channel('global_chat_realtime')
       .on('postgres_changes', {
         event: 'INSERT',
@@ -148,7 +152,7 @@ export default function ChatPage() {
       })
       .subscribe()
 
-    return () => { supabase.removeChannel(channel) }
+    return () => { sb.removeChannel(channel) }
   }, [])
 
   // Auto-scroll to bottom on new messages
@@ -158,7 +162,7 @@ export default function ChatPage() {
 
   // Send message
   async function sendMessage() {
-    if (!input.trim() || !user || sending) return
+    if (!input.trim() || !user || sending || !supabase) return
     const text = input.trim()
     if (text.length > 500) return
     setInput('')
@@ -182,6 +186,7 @@ export default function ChatPage() {
   // Delete message
   async function deleteMessage(id: string) {
     if (!confirm('Hapus pesan ini?')) return
+    if (!supabase) return
     await supabase.from('global_chat').delete().eq('id', id)
   }
 
@@ -193,7 +198,7 @@ export default function ChatPage() {
 
   // Save edit
   async function saveEdit(id: string) {
-    if (!editText.trim()) return
+    if (!editText.trim() || !supabase) return
     await supabase.from('global_chat').update({
       message: editText.trim(),
       edited: true,

@@ -14,38 +14,79 @@ export async function shngmFetch(path: string, params?: Record<string, string | 
   if (params) {
     Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, String(v)))
   }
-  const res = await fetch(url.toString(), {
-    headers: HEADERS,
-    next: { revalidate: 60 },
-  })
-  if (!res.ok) throw new Error(`API error ${res.status}: ${path}`)
-  return res.json()
+
+  let lastErr: unknown
+  // Two attempts: the upstream occasionally returns a transient 5xx.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url.toString(), {
+        headers: HEADERS,
+        // Cache successful responses; don't cache failures, so recovery is quick.
+        next: { revalidate: 60 },
+        signal: AbortSignal.timeout(8000),
+      })
+      if (!res.ok) throw new Error(`API error ${res.status}: ${path}`)
+      return await res.json()
+    } catch (e) {
+      lastErr = e
+      if (attempt === 0) await new Promise(r => setTimeout(r, 300))
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(`API error: ${path}`)
+}
+
+/** Shape callers can render without special-casing failures. */
+export interface MangaListResponse {
+  data: any[]
+  meta: { page: number; total_page: number; total_record: number }
+}
+
+export const EMPTY_LIST: MangaListResponse = {
+  data: [],
+  meta: { page: 1, total_page: 1, total_record: 0 },
+}
+
+/**
+ * Like shngmFetch, but returns `fallback` instead of throwing.
+ * Use for anything rendered on a page that must not 500 when the upstream is down.
+ */
+export async function shngmFetchSafe<T = MangaListResponse>(
+  path: string,
+  params?: Record<string, string | number>,
+  fallback: T = EMPTY_LIST as unknown as T,
+): Promise<T> {
+  try {
+    return (await shngmFetch(path, params)) as T
+  } catch (e) {
+    console.error(`[api] ${path} gagal:`, e instanceof Error ? e.message : e)
+    return fallback
+  }
 }
 
 // ── Manga List ────────────────────────────────
 export async function getPopular(page = 1, limit = 30) {
-  return shngmFetch('/v1/manga/list', { page, page_size: limit, sort: 'popularity' })
+  return shngmFetchSafe('/v1/manga/list', { page, page_size: limit, sort: 'popularity' })
 }
 
 export async function getLatest(page = 1, limit = 30) {
-  return shngmFetch('/v1/manga/list', { page, page_size: limit, sort: 'latest' })
+  return shngmFetchSafe('/v1/manga/list', { page, page_size: limit, sort: 'latest' })
 }
 
 export async function searchManga(q: string, page = 1, limit = 30) {
-  return shngmFetch('/v1/manga/list', { page, page_size: limit, q })
+  return shngmFetchSafe('/v1/manga/list', { page, page_size: limit, q })
 }
 
 export async function getMangaByGenre(genre: string, page = 1, limit = 30) {
-  return shngmFetch('/v1/manga/list', { page, page_size: limit, genre })
+  return shngmFetchSafe('/v1/manga/list', { page, page_size: limit, genre })
 }
 
 export async function getMangaByCountry(countryId: string, page = 1, limit = 30) {
-  return shngmFetch('/v1/manga/list', { page, page_size: limit, country_id: countryId })
+  return shngmFetchSafe('/v1/manga/list', { page, page_size: limit, country_id: countryId })
 }
 
 // Filter by format slug (manhwa/manhua/manga) — parameter yang benar dari API
 export async function getMangaByFormat(format: string, page = 1, limit = 30, sort = 'popular') {
-  return shngmFetch('/v1/manga/list', {
+  return shngmFetchSafe('/v1/manga/list', {
     page,
     page_size: limit,
     format,

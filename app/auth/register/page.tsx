@@ -24,6 +24,7 @@ export default function RegisterPage() {
 
     setLoading(true)
     const supabase = createClient()
+    if (!supabase) { setError('Supabase belum dikonfigurasi.'); setLoading(false); return }
     const { data, error: err } = await supabase.auth.signUp({ email, password })
     setLoading(false)
 

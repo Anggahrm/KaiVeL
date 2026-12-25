@@ -55,6 +55,7 @@ export default function BottomNav() {
 
   useEffect(() => {
     const supabase = createClient()
+    if (!supabase) return
     supabase.auth.getUser().then(({ data }) => setUser(data.user))
     const { data: sub } = supabase.auth.onAuthStateChange((_, session) => setUser(session?.user ?? null))
     return () => sub.subscription.unsubscribe()

@@ -43,14 +43,22 @@ export default function ReaderPage({ params }: { params: Promise<{ mangaId: stri
         const chapJson = await chaptersRes.json()
         setPages(pagesJson.pages || [])
         setChapterName(pagesJson.chapter_name || '')
-        const chs = chapJson.chapters || []
+        // API already returns ascending (chapter 1 first) via normaliseChapters.
+        const chs: any[] = chapJson.chapters || []
         setChapters(chs)
-        const idx = chs.findIndex((c: any) => c.chapter_id === chapterId)
+        // Match by id; if the upstream id differs from the URL id, fall back to
+        // the chapter number parsed from the incoming name so nav never dies.
+        let idx = chs.findIndex((c: any) => c.chapter_id === chapterId)
+        if (idx === -1 && pagesJson.chapter_number != null) {
+          idx = chs.findIndex((c: any) => c.number === pagesJson.chapter_number)
+        }
         setCurIdx(idx)
 
         const supabase = createClient()
-        const { data: { user } } = await supabase.auth.getUser()
-        if (user) {
+        const { data: { user } } = supabase
+          ? await supabase.auth.getUser()
+          : { data: { user: null } }
+        if (user && supabase) {
           let manga_title = '', manga_cover = ''
           try {
             const mangaRes = await fetch(`/api/manga/${mangaId}`)
@@ -127,8 +135,10 @@ export default function ReaderPage({ params }: { params: Promise<{ mangaId: stri
     return () => document.removeEventListener('mousedown', onClickOutside)
   }, [])
 
-  const prevChapter = curIdx >= 0 && curIdx < chapters.length - 1 ? chapters[curIdx + 1] : null
-  const nextChapter = curIdx > 0 ? chapters[curIdx - 1] : null
+  // Chapters are ascending (chapter 1 first), so:
+  //   prev (older) = index - 1, next (newer) = index + 1
+  const prevChapter = curIdx > 0 ? chapters[curIdx - 1] : null
+  const nextChapter = curIdx >= 0 && curIdx < chapters.length - 1 ? chapters[curIdx + 1] : null
 
   const goToTop = () => window.scrollTo({ top: 0, behavior: 'smooth' })
   const goToBottom = () => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })

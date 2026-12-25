@@ -16,6 +16,7 @@ export default function LoginPage() {
     e.preventDefault()
     setError(''); setLoading(true)
     const supabase = createClient()
+    if (!supabase) { setError('Supabase belum dikonfigurasi.'); setLoading(false); return }
     const { error: err } = await supabase.auth.signInWithPassword({ email, password })
     setLoading(false)
     if (err) { setError('Email atau password salah.'); return }

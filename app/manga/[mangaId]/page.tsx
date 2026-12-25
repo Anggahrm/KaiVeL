@@ -4,6 +4,7 @@ import { getMangaDetail, getChapterList } from '@/lib/api'
 import ChapterList from '@/components/ChapterList'
 import BookmarkButton from '@/components/BookmarkButton'
 import { createClient } from '@/lib/supabase/server'
+import { normaliseChapters, firstChapter, latestChapter } from '@/lib/chapters'
 
 function toStatus(code: number) {
   if (code === 1) return 'Ongoing'
@@ -44,9 +45,9 @@ export default async function MangaDetailPage({ params }: { params: Promise<{ ma
 
   // Get user's read history
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = supabase ? (await supabase.auth.getUser()).data.user : null
   let readHistory: string[] = []
-  if (user) {
+  if (user && supabase) {
     const { data } = await supabase
       .from('reading_history')
       .select('chapter_id')
@@ -55,25 +56,8 @@ export default async function MangaDetailPage({ params }: { params: Promise<{ ma
     readHistory = (data || []).map((h: any) => h.chapter_id)
   }
 
-  // Parse chapters
-  let chapters: any[] = []
-  if (Array.isArray(chapterData)) {
-    chapters = chapterData
-  } else if (chapterData?.data) {
-    chapters = chapterData.data
-  } else if (chapterData?.chapter_list) {
-    chapters = chapterData.chapter_list
-  }
-
-  const chaptersMapped = chapters.map((item: any) => {
-    const num = String(item.chapter_number || item.number || '').replace('.0', '')
-    const titlePart = item.chapter_title || item.title || ''
-    return {
-      chapter_id: item.chapter_id || item.id || '',
-      name: titlePart ? `Chapter ${num} - ${titlePart}` : `Chapter ${num}`,
-      date: item.release_date || item.date || null,
-    }
-  })
+  // Parse + sort chapters ascending (chapter 1 first) here, once.
+  const chaptersMapped = normaliseChapters(chapterData)
 
   const taxonomy = d.taxonomy || {}
   const getNames = (items: any[]) => items?.map((i: any) => i.name) || []
@@ -83,8 +67,8 @@ export default async function MangaDetailPage({ params }: { params: Promise<{ ma
   const formats = getNames(taxonomy.Format)
   const status = toStatus(d.status)
   const cover = d.cover_portrait_url || d.cover_image_url || ''
-  const firstChapter = chaptersMapped[chaptersMapped.length - 1]
-  const latestChapter = chaptersMapped[0]
+  const first = firstChapter(chaptersMapped)
+  const latest = latestChapter(chaptersMapped)
 
   return (
     <div className="fade-in">
@@ -146,14 +130,14 @@ export default async function MangaDetailPage({ params }: { params: Promise<{ ma
 
             {/* Actions */}
             <div className="detail-actions" style={{ marginBottom: 24 }}>
-              {firstChapter && (
-                <Link href={`/manga/${mangaId}/${firstChapter.chapter_id}`} className="btn btn-primary">
+              {first && (
+                <Link href={`/manga/${mangaId}/${first.chapter_id}`} className="btn btn-primary">
                   Baca Chapter 1
                 </Link>
               )}
-              {latestChapter && latestChapter.chapter_id !== firstChapter?.chapter_id && (
-                <Link href={`/manga/${mangaId}/${latestChapter.chapter_id}`} className="btn btn-ghost">
-                  Chapter Terbaru
+              {latest && latest.chapter_id !== first?.chapter_id && (
+                <Link href={`/manga/${mangaId}/${latest.chapter_id}`} className="btn btn-ghost">
+                  Chapter {latest.number} (Terbaru)
                 </Link>
               )}
               <BookmarkButton mangaId={mangaId} title={d.title} cover={cover} />

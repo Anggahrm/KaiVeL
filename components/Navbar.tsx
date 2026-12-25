@@ -41,6 +41,7 @@ export default function Navbar() {
 
   useEffect(() => {
     const supabase = createClient()
+    if (!supabase) return
     supabase.auth.getUser().then(({ data }) => {
       setUser(data.user)
       if (data.user) {
@@ -116,7 +117,7 @@ export default function Navbar() {
   async function confirmLogout() {
     setShowLogoutModal(false)
     const supabase = createClient()
-    await supabase.auth.signOut()
+    if (supabase) await supabase.auth.signOut()
     router.push('/')
   }
 
